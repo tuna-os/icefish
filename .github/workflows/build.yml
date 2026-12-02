@@ -158,7 +158,9 @@ jobs:
     # The tuna-iso-gpu pod's job-started hook admits icefish only for push to
     # main, schedule and workflow_dispatch: pull-request code never runs on
     # it. A PR proves niri up to the software-GL session (the matrix job).
-    if: github.event_name != 'pull_request'
+    # It builds and tests niri itself, so another flavor's failure (such as
+    # the switch-root hang, icefish#6) must not skip it: run unless cancelled.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: tuna-iso-gpu
     timeout-minutes: 300
     permissions:
