@@ -155,7 +155,7 @@ in
         machine.sleep(30)
         # With a 3D GPU niri must render, not refuse the renderer as it does
         # on the hosted runners' virtio-gpu. (A Python if, not an interpolated
-        # Nix fragment: '' strings strip the fragment's indentation, which put
+        # Nix fragment: Nix indented strings strip the fragment's indentation, which put
         # this line at column 0 and broke the subtest, GPU job of run
         # 46921257929.)
         if ${if gl then "True" else "False"}:
