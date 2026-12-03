@@ -66,6 +66,9 @@ if [ "$rc" -ne 0 ]; then
 		echo "== $start"
 		grep -E 'qemu-system|-device|-object|-drive|-machine|-display' "$start" | head -40
 		probe=$(mktemp -d)
+		# The start script hands these to virtiofsd, which exits if they are missing
+		# (run 47021727477: "shared does not exist").
+		mkdir -p "$probe/shared" "$probe/xchg"
 		# Output goes to a file, not a pipe: the start script's virtiofsd
 		# outlives the timeout and would hold a pipe open (run 47021727477 hung
 		# 3 h on `| tail`). Kill what it left behind afterwards.
