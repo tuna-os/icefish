@@ -178,7 +178,7 @@ in
           machine.succeed(
             "su - tuna -c 'XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=" + sock
             + " grim /tmp/${flavor}-session.png'")
-          machine.copy_from_vm("/tmp/${flavor}-session.png", "")
+          machine.copy_from_machine("/tmp/${flavor}-session.png")
         else:
           machine.screenshot("${flavor}-session")
 
