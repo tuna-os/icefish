@@ -178,7 +178,15 @@ in
           machine.succeed(
             "su - tuna -c 'XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=" + sock
             + " grim /tmp/${flavor}-session.png'")
-          machine.copy_from_machine("/tmp/${flavor}-session.png")
+          # The installed system does not mount the driver's xchg share
+          # (copy_from_machine failed, run 47053785944), so the PNG comes
+          # back over the test shell.
+          import base64
+          png = base64.b64decode(machine.succeed("base64 -w0 /tmp/${flavor}-session.png"))
+          with open(os.path.join(machine.out_dir, "${flavor}-session.png"), "wb") as f:
+            f.write(png)
+          # A blank frame compresses to a few KiB; a drawn desktop does not.
+          t.assertGreater(len(png), 20000, "niri's frame is blank")
         else:
           machine.screenshot("${flavor}-session")
 
