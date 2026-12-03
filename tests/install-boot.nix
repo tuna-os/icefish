@@ -87,6 +87,9 @@ in
         # (runs 46964603346 to 47048866452).
         qemu.package = lib.mkIf gl (lib.mkForce pkgs.qemu);
       };
+      # grim takes the GL run's screenshot from inside the session; the test
+      # machine has no host Nix store to run it from. Test machine only.
+      environment.systemPackages = lib.optionals gl [ pkgs.grim ];
     };
 
   testScript = ''
@@ -166,7 +169,18 @@ in
         # (no virgl) it runs and holds the session but draws nothing: its
         # screenshot is the text console. Look at the picture; a pass here
         # proves the session for niri, not the display.
-        machine.screenshot("${flavor}-session")
+        if ${if gl then "True" else "False"}:
+          # QEMU's screendump of an egl-headless display is empty (pnmtopng
+          # failed, run 47050174970). Take the frame niri drew, through its
+          # screencopy, as the session user.
+          sock = machine.succeed(
+            "ls /run/user/1000 | grep -E '^wayland-[0-9]+$' | head -1").strip()
+          machine.succeed(
+            "su - tuna -c 'XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=" + sock
+            + " grim /tmp/${flavor}-session.png'")
+          machine.copy_from_vm("/tmp/${flavor}-session.png", "")
+        else:
+          machine.screenshot("${flavor}-session")
 
       with subtest("Shared tunaOS desktop contract, unchanged (measured, not asserted)"):
         report("verify-desktop-experience ${flavor} --runtime",
