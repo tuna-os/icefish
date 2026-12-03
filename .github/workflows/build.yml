@@ -24,6 +24,11 @@ on:
     # Daily 03:30 UTC, away from tunaOS's and the BuildStream siblings' slots.
     - cron: '30 3 * * *'
   workflow_dispatch:
+    inputs:
+      gpu_only:
+        description: "Run only the niri GPU session job (skips the flavor matrix); never publishes"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,6 +43,7 @@ env:
 jobs:
   build:
     name: ${{ matrix.flavor }}
+    if: ${{ !inputs.gpu_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     permissions:
@@ -158,7 +164,9 @@ jobs:
     # The tuna-iso-gpu pod's job-started hook admits icefish only for push to
     # main, schedule and workflow_dispatch: pull-request code never runs on
     # it. A PR proves niri up to the software-GL session (the matrix job).
-    if: github.event_name != 'pull_request'
+    # It builds and tests niri itself, so another flavor's failure (such as
+    # the switch-root hang, icefish#6) must not skip it: run unless cancelled.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: tuna-iso-gpu
     timeout-minutes: 300
     permissions:
@@ -172,12 +180,22 @@ jobs:
 
       - name: Session test with a 3D GPU, then publish (in a Nix container)
         env:
-          PUSH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && '1' || '0' }}
+          PUSH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !inputs.gpu_only && '1' || '0' }}
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_ACTOR: ${{ github.actor }}
         run: |
-          podman run --rm --device /dev/kvm --device /dev/dri/renderD128 \
-            --security-opt label=disable \
+          # The test driver starts virtiofsd for the VM's Nix store and shared
+          # directories, and virtiofsd sets capabilities the default bounding
+          # set lacks ("can't apply the child capabilities", run 46933637489),
+          # so the container gets every capability and no seccomp filter.
+          # --privileged is not usable: inside the runner pod it makes crun
+          # mount a new sysfs, which the pod forbids (run 46941193379).
+          # --network host makes crun bind the pod's /sys instead.
+          # The pod is single-use and its hook admits only main, schedule and
+          # dispatch runs.
+          podman run --rm --cap-add=all --network host \
+            --device /dev/kvm --device /dev/dri/renderD128 \
+            --security-opt label=disable --security-opt seccomp=unconfined \
             -v "$PWD:/src" -w /src \
             -e PUSH -e IMAGE -e REGISTRY_TOKEN -e GITHUB_ACTOR \
             -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN \
