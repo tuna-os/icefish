@@ -63,8 +63,11 @@ if [ "$rc" -ne 0 ]; then
 	start=$(grep -rhoE '/nix/store/[^ "]*/bin/run-machine-vm' gl-driver/ $refs 2>/dev/null | head -1)
 	echo "driver configuration: ${refs:-none}; start script: ${start:-not found}"
 	if [ -n "$start" ]; then
+		# Diagnostics only: no errexit or pipefail here (run 47046491392 stopped
+		# at `grep | head`, which pipefail reports as a failure).
+		set +e +o pipefail
 		echo "== $start"
-		grep -E 'qemu-system|-device|-object|-drive|-machine|-display' "$start" | head -40
+		cat "$start"
 		probe=$(mktemp -d)
 		# The start script hands these to virtiofsd, which exits if they are missing
 		# (run 47021727477: "shared does not exist").
