@@ -57,7 +57,11 @@ if [ "$rc" -ne 0 ]; then
 	# 46981323234: the bare GL probe above stays up, the test's machine does
 	# not). Run the machine's own start script for 10 s to show its command
 	# line and error.
-	start=$(grep -o '/nix/store/[^ "]*-run-machine-vm' gl-driver/bin/nixos-test-driver | head -1)
+	# The start scripts are listed in the driver's wrapper or, in newer
+	# drivers, in the driverConfiguration.json it points at.
+	refs=$(grep -rhoE '/nix/store/[^ "]*driverConfiguration[^ "]*\.json' gl-driver/ 2>/dev/null | sort -u)
+	start=$(grep -rhoE '/nix/store/[^ "]*/bin/run-machine-vm' gl-driver/ $refs 2>/dev/null | head -1)
+	echo "driver configuration: ${refs:-none}; start script: ${start:-not found}"
 	if [ -n "$start" ]; then
 		echo "== $start"
 		grep -E 'qemu-system|-device|-object|-drive|-machine|-display' "$start" | head -40

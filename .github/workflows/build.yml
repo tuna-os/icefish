@@ -24,6 +24,11 @@ on:
     # Daily 03:30 UTC, away from tunaOS's and the BuildStream siblings' slots.
     - cron: '30 3 * * *'
   workflow_dispatch:
+    inputs:
+      gpu_only:
+        description: "Run only the niri GPU session job (skips the flavor matrix); never publishes"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,6 +43,7 @@ env:
 jobs:
   build:
     name: ${{ matrix.flavor }}
+    if: ${{ !inputs.gpu_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     permissions:
@@ -174,7 +180,7 @@ jobs:
 
       - name: Session test with a 3D GPU, then publish (in a Nix container)
         env:
-          PUSH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && '1' || '0' }}
+          PUSH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !inputs.gpu_only && '1' || '0' }}
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_ACTOR: ${{ github.actor }}
         run: |
