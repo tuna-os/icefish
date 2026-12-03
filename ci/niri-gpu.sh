@@ -66,9 +66,14 @@ if [ "$rc" -ne 0 ]; then
 		echo "== $start"
 		grep -E 'qemu-system|-device|-object|-drive|-machine|-display' "$start" | head -40
 		probe=$(mktemp -d)
+		# Output goes to a file, not a pipe: the start script's virtiofsd
+		# outlives the timeout and would hold a pipe open (run 47021727477 hung
+		# 3 h on `| tail`). Kill what it left behind afterwards.
 		(cd "$probe" && TMPDIR="$probe" USE_TMPDIR=1 SHARED_DIR="$probe/shared" \
-			timeout 10 "$start" 2>&1 | tail -30)
-		echo "machine start script exit: ${PIPESTATUS[0]:-?}"
+			timeout -k 5 10 "$start" >"$probe/start.log" 2>&1)
+		echo "machine start script exit: $?"
+		pkill -f "$probe" || true
+		tail -40 "$probe/start.log"
 	fi
 	exit "$rc"
 fi
