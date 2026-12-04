@@ -1,3 +1,13 @@
+# Icefish has moved
+
+Icefish now lives in [tuna-os/tunaOS](https://github.com/tuna-os/tunaOS/tree/main/icefish). It builds from the root `flake.nix` and from `tunaos.toml`, like every other TunaOS image.
+
+- Images are unchanged: `ghcr.io/tuna-os/icefish:<flavor>`. They are now signed by tuna-os/tunaOS CI, so verify with `--certificate-identity-regexp '^https://github.com/tuna-os/tunaOS/'`.
+- Open issues were moved to tuna-os/tunaOS (#5486-#5492).
+- This repository is archived and read-only.
+
+---
+
 # ❄️ Icefish
 
 **TunaOS on NixOS.** Icefish builds each TunaOS desktop from a Nix flake as a
