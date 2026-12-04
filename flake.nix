@@ -141,23 +141,34 @@
           umoci gc --layout $out
         '';
 
+      # Everything a flavor's system is made of except the bootc module and
+      # nixpkgs.hostPlatform. The published image (mkSystem) and its
+      # install-boot checks both build from this one list, so the checks see
+      # the system CI pushes: install-boot once had its own list, without
+      # medium-live.nix.
+      systemModules =
+        flavor:
+        [
+          ./modules/icefish-base.nix
+          ./modules/medium-live.nix
+          {
+            icefish.flavor = flavor;
+            # The installer medium's payload, for desktops whose frontend
+            # is packaged so far (icefish#3).
+            icefish.medium.payload = self.packages.${system}."medium-payload-${flavor}" or null;
+            icefish.medium.tunaos = pins.tunaos;
+          }
+        ]
+        ++ flavors.${flavor}.modules;
+
       mkSystem =
         flavor:
         lib.nixosSystem {
           modules = [
             bootcModule
-            ./modules/icefish-base.nix
-            ./modules/medium-live.nix
-            {
-              nixpkgs.hostPlatform = system;
-              icefish.flavor = flavor;
-              # The installer medium's payload, for desktops whose frontend
-              # is packaged so far (icefish#3).
-              icefish.medium.payload = self.packages.${system}."medium-payload-${flavor}" or null;
-              icefish.medium.tunaos = pins.tunaos;
-            }
+            { nixpkgs.hostPlatform = system; }
           ]
-          ++ flavors.${flavor}.modules;
+          ++ systemModules flavor;
         };
     in
     {
@@ -210,7 +221,7 @@
               import ./tests/install-boot.nix {
                 nixos-bootc = bootcInput;
                 flavor = name;
-                flavorModules = f.modules;
+                modules = systemModules name;
                 inherit (f) session;
               }
             )
@@ -235,7 +246,7 @@
             import ./tests/install-boot.nix {
               nixos-bootc = bootcInput;
               flavor = "niri";
-              flavorModules = flavors.niri.modules;
+              modules = systemModules "niri";
               inherit (flavors.niri) session;
               gl = true;
             }

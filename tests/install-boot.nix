@@ -4,7 +4,9 @@
 {
   nixos-bootc,
   flavor,
-  flavorModules,
+  # The flavor's system modules, the same list the published image is built
+  # from (flake.nix systemModules), without the bootc module.
+  modules,
   # Process that proves the autologin desktop session started; null for base.
   session,
   # Give the machine a 3D GPU (virgl through the host's render node). niri
@@ -35,13 +37,7 @@ in
   nodes.machine =
     { lib, pkgs, ... }:
     {
-      imports = [
-        nixos-bootc.nixosModules.default
-        ../modules/icefish-base.nix
-      ]
-      ++ flavorModules;
-
-      icefish.flavor = flavor;
+      imports = [ nixos-bootc.nixosModules.default ] ++ modules;
 
       users.users.tuna = {
         isNormalUser = true;
