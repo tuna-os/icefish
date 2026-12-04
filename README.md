@@ -106,7 +106,7 @@ skopeo copy oci:result:latest containers-storage:localhost/icefish:gnome
 
 ```sh
 cosign verify ghcr.io/tuna-os/icefish:gnome \
-  --certificate-identity-regexp 'https://github.com/tuna-os/icefish/.github/workflows/build.yml@refs/heads/main' \
+  --certificate-identity https://github.com/tuna-os/icefish/.github/workflows/build.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
