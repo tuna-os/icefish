@@ -67,21 +67,45 @@ in
     shutil.copy("${ovmf}/FV/OVMF_VARS.fd", vars)
     os.chmod(vars, 0o644)
 
-    target = create_machine(
-      "${pkgs.qemu_kvm}/bin/qemu-system-x86_64"
-      " -machine q35,accel=kvm:tcg -cpu max -m 4096 -smp 4"
-      " -drive if=pflash,format=raw,readonly=on,file=${ovmf}/FV/OVMF_CODE.fd"
-      f" -drive if=pflash,format=raw,file={vars}"
-      f" -drive file={disk},format=qcow2,if=virtio"
-      " -vga none -device virtio-gpu-pci"
-      " -nic user,model=virtio-net-pci",
-      name="published",
-    )
-    target.start(allow_reboot=False)
+    import subprocess, time, re
+
+    # Intermittent host-side stall (issue #6): on GitHub-hosted nested KVM the
+    # guest sometimes stops after "Starting Switch Root..." (or later) and
+    # prints nothing more, while the same image boots on the next attempt. Each
+    # attempt boots a throwaway qcow2 overlay of the installed disk, so a
+    # stalled boot leaves the install untouched. A stalled attempt dumps what
+    # it can (screen text, sysrq task states through the monitor) and is
+    # retried; every attempt is logged so the stall rate stays visible. A
+    # genuine defect (emergency mode) fails every attempt and still fails.
+    attempts = 3
+    target = None
+    booted = None
+
+    def boot(n):
+      overlay = installer.state_dir / f"boot{n}.qcow2"
+      subprocess.run(
+        ["${pkgs.qemu_kvm}/bin/qemu-img", "create", "-q", "-f", "qcow2",
+         "-b", str(disk), "-F", "qcow2", str(overlay)],
+        check=True,
+      )
+      vars_n = installer.state_dir / f"OVMF_VARS{n}.fd"
+      shutil.copy(vars, vars_n)
+      os.chmod(vars_n, 0o644)
+      m = create_machine(
+        "${pkgs.qemu_kvm}/bin/qemu-system-x86_64"
+        " -machine q35,accel=kvm:tcg -cpu max -m 4096 -smp 4"
+        " -drive if=pflash,format=raw,readonly=on,file=${ovmf}/FV/OVMF_CODE.fd"
+        f" -drive if=pflash,format=raw,file={vars_n}"
+        f" -drive file={overlay},format=qcow2,if=virtio"
+        " -vga none -device virtio-gpu-pci"
+        " -nic user,model=virtio-net-pci",
+        name=f"published{n}",
+      )
+      m.start(allow_reboot=False)
+      return m
 
     # The driver does not stop a create_machine VM at cleanup: without the
     # crash() below the builder waits on it forever, pass or fail.
-    import time, re
     try:
       with subtest("Published ${flavor} image boots, not to emergency mode"):
         # systemd's status lines and the serial getty's banner reach the
@@ -89,7 +113,25 @@ in
         # root; emergency mode (the missing-virtio failure) prints neither.
         # The login prompt itself has no newline, and the driver reads the
         # console by line, so match the banner line above it.
-        target.wait_for_console_text(r"Welcome to Icefish .* - ttyS0", timeout=900)
+        for n in range(1, attempts + 1):
+          target = boot(n)
+          try:
+            target.wait_for_console_text(r"Welcome to Icefish .* - ttyS0", timeout=300)
+            print(f"=== boot attempt {n}/{attempts}: reached the login banner")
+            break
+          except Exception:
+            print(f"=== boot attempt {n}/{attempts}: no login banner in 300 s")
+            try:
+              print("=== screen text\n" + target.get_screen_text())
+              # Task states of a stalled guest (sysrq t, w) via the monitor.
+              for key in ("alt-sysrq-t", "alt-sysrq-w"):
+                target.send_monitor_command(f"sendkey {key}")
+                time.sleep(3)
+            except Exception as e:
+              print(f"=== could not collect diagnostics: {e}")
+            target.crash()
+            if n == attempts:
+              raise
 
       with subtest("First boot asks for an account on screen and creates it"):
         try:
@@ -142,6 +184,7 @@ in
           for bad in ("emergency mode", "Timed out waiting", "Cannot open access to console", "Username: "):
             t.assertNotIn(bad, text)
     finally:
-      target.crash()
+      if target is not None:
+        target.crash()
   '';
 }
