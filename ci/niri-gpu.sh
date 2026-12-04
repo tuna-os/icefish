@@ -114,6 +114,12 @@ fi
 if [ "${PUSH:-0}" = 1 ]; then
 	nix build -L .#niri-image -o image
 	skopeo() { nix run nixpkgs#skopeo -- "$@"; }
+	# The nixos/nix container has no containers policy file, and skopeo
+	# refuses to copy without one (runs 47268433449, 47103544715). This
+	# script only pushes the image it just built, so accept any source.
+	mkdir -p /etc/containers
+	[ -e /etc/containers/policy.json ] ||
+		echo '{"default":[{"type":"insecureAcceptAnything"}]}' >/etc/containers/policy.json
 	echo "$REGISTRY_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 	skopeo copy --digestfile digest oci:image:latest "docker://${IMAGE}:niri"
 	skopeo copy oci:image:latest "docker://${IMAGE}:niri-$(date -u +%Y%m%d)"
