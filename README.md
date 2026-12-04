@@ -104,6 +104,9 @@ skopeo copy oci:result:latest containers-storage:localhost/icefish:gnome
 
 ## Verify
 
+This needs cosign 3.0 or later. cosign 2.x does not find the signature and
+reports `no signatures found`.
+
 ```sh
 cosign verify ghcr.io/tuna-os/icefish:gnome \
   --certificate-identity https://github.com/tuna-os/icefish/.github/workflows/build.yml@refs/heads/main \
