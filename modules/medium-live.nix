@@ -109,6 +109,15 @@ in
       @includedir /etc/sudoers.d
     '';
 
+    # TPM2 unlock of the installed root (tunaOS live-tpm2-tcti.sh, #5307).
+    # fishermand seals the LUKS root to the TPM with systemd-repart and
+    # systemd-cryptenroll, which dlopen() libtss2-tcti-device.so.0; and the
+    # initrd that unlocks the installed root needs the same library and the
+    # tpm2 units. The installer copies the medium, so the installed system
+    # keeps both.
+    security.tpm2.enable = lib.mkDefault true;
+    boot.initrd.systemd.tpm2.enable = lib.mkDefault true;
+
     # The first account comes from the installer frontend on a medium.
     systemd.services.icefish-firstboot.unitConfig.ConditionKernelCommandLine = "!tunaos.live";
 
